@@ -1,280 +1,156 @@
-# Banking Loan Propensity Analytics & MLOps Deployment
+# Bank Loan Propensity Model with a Flask API and MLOps Pipeline
 
-> End-to-end banking analytics project using machine learning to identify high-propensity personal loan customers, explain model results, and package the solution with API and MLOps-ready deployment templates.
+**Finds the customers most likely to accept a personal loan offer. On a 996-customer holdout, contacting the 10% the model flags would reach 94 of the 96 customers who accepted. Packaged as a Flask API with Docker, GitHub Actions CI, and Kubernetes and Terraform templates.**
 
-![Python](https://img.shields.io/badge/Python-3.10-blue)
-![Machine Learning](https://img.shields.io/badge/ML-Gradient%20Boosting%20%7C%20Scikit--Learn-green)
-![Banking Analytics](https://img.shields.io/badge/Banking-Loan%20Propensity%20Analytics-darkblue)
-![API](https://img.shields.io/badge/API-Flask-orange)
-![MLOps](https://img.shields.io/badge/MLOps-Docker%20%7C%20CI%20%7C%20Kubernetes-purple)
-![Governance](https://img.shields.io/badge/Governance-Model%20Risk%20%7C%20Monitoring-lightgrey)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-Gradient%20Boosting-F7931E?logo=scikitlearn&logoColor=white)
+![Flask](https://img.shields.io/badge/API-Flask%20%2B%20Gunicorn-000000?logo=flask&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Container-2496ED?logo=docker&logoColor=white)
+![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+
+[Model results](docs/model_results_summary.md) · [Model card](docs/model_card.md) · [Deployment guide](docs/deployment_guide.md)
+
+![What drives loan acceptance (gradient boosting feature importance)](screenshots/feature_importance.png)
+
+*Four customer attributes account for 95% of the model's decisions. The six engineered features add less than 3%.*
 
 ---
 
-## Recruiter Summary
+## At a glance
 
-This project demonstrates how predictive analytics can support personal loan campaign planning in a retail banking environment.
-
-| Area | Evidence |
+| | |
 |---|---|
-| Business problem | Prioritize customers most likely to accept a personal loan offer |
-| Analytics task | Binary classification and customer propensity scoring |
-| Champion model | Gradient Boosting classifier |
-| Threshold strategy | Tuned threshold of 0.49 to balance recall and campaign efficiency |
-| Holdout result | 94 of 96 actual loan customers identified |
-| Business trade-off | 5 false positives and 2 false negatives |
-| Deployment readiness | Flask API, Docker, Kubernetes templates, Terraform template, CI workflow |
-| Governance awareness | Leakage review, fairness testing, drift monitoring, privacy review, and production sign-off noted |
-
-The project is designed for banking analytics, finance data analyst, machine learning analyst, and data science-adjacent roles where candidates are expected to connect modelling results to business decisions.
+| **Business problem** | A loan campaign that contacts everyone wastes outreach: only about 1 in 10 customers accepts. Which customers should the bank contact first? |
+| **What I built** | Data joining and cleaning, EDA, feature engineering, seven models compared, a threshold scan, a model card, and a Flask scoring API with Docker, CI and deployment templates. |
+| **Data** | 5,000 customers of a U.S. retail bank, supplied as two files joined on customer ID. After cleaning, 4,980 customers remain, of whom 9.6% accepted the loan offer. The raw data isn't stored in this repo. |
+| **Result** | Gradient boosting on the 996-customer holdout: 94 of 96 acceptors found with 5 false positives (precision 94.9%, recall 97.9%, ROC-AUC 0.999). |
+| **Intended use** | Ranking customers for a marketing campaign. Not credit approval, pricing or eligibility decisions. |
+| **Tools** | Python, pandas, scikit-learn, Flask, Gunicorn, Docker, GitHub Actions, Kubernetes, Terraform, pytest |
 
 ---
 
-## Business Problem
+## What the analysis shows
 
-Retail banks need to prioritize customers who are most likely to respond to loan campaigns. Broad campaigns can increase marketing costs, reduce customer experience, and waste sales capacity by targeting customers with low likelihood of conversion.
-
-This project answers:
-
-* Which customers are most likely to accept a personal loan offer?
-* Which customer attributes are most associated with loan propensity?
-* Which model provides the best balance between customer capture and campaign efficiency?
-* How can the model be packaged for repeatable API-based scoring?
+| Finding | What it means |
+|---|---|
+| **Targeting beats a mass campaign by about 10×.** The model flags 99 of 996 holdout customers, and 94 of them accepted: 95% precision against a 9.6% base rate. | For the same 94 conversions, the campaign makes about a tenth of the contacts a mass mailing would. |
+| **Acceptance follows a few thresholds, not straight lines.** Tree models beat logistic regression by about 30 F1 points (gradient boosting 0.964, decision tree 0.942, logistic regression 0.667). | The signal sits in cut-offs and combinations, such as high spend together with a higher level. A single depth-6 tree comes within 0.02 F1 of the champion and can be read as a set of rules, so it's the natural challenger if explainability matters more than four extra misses. |
+| **A handful of attributes drive the decision.** Level, HighestSpend, HiddenScore and MonthlyAverageSpend make up 95% of feature importance. Fixed-deposit holders accept at 46.4%, against 7.3% for everyone else. Customers at Levels 2 and 3 accept at 13.0–13.7%, against 4.5% at Level 1. | These are usable segment rules for campaign planning even without a model. Age has almost no relationship with acceptance (correlation −0.01). |
+| **The raw data needed fixing before modelling.** 52 customers had negative tenure, now set to 0, and 20 had no recorded outcome and were removed. Age and tenure are 0.99 correlated, so one of them is redundant. | Cleaning rules are unit-tested, so the same fixes apply every time the pipeline runs. |
 
 ---
 
-## Key Results
+## Model results
 
-The final champion model is a Gradient Boosting classifier with a tuned classification threshold. It was selected because it provided the strongest balance between identifying likely loan customers and controlling unnecessary campaign outreach.
+All models were scored on the same 996-customer holdout (96 acceptors) at a 0.49 threshold.
 
-| Metric          | Result |
-| --------------- | -----: |
-| ROC-AUC         | 99.91% |
-| Precision       | 94.95% |
-| Recall          | 97.92% |
-| F1 Score        | 96.41% |
-| False Positives |      5 |
-| False Negatives |      2 |
+| Model | Precision | Recall | F1 | ROC-AUC | False positives | Missed acceptors |
+|---|---:|---:|---:|---:|---:|---:|
+| **Gradient boosting (champion)** | **94.9%** | **97.9%** | **0.964** | **0.999** | 5 | 2 |
+| Decision tree (depth 6) | 94.7% | 93.8% | 0.942 | 0.982 | 5 | 6 |
+| Random forest | 80.2% | 96.9% | 0.877 | 0.995 | 23 | 3 |
+| Logistic regression | 76.0% | 59.4% | 0.667 | 0.962 | 18 | 39 |
+| Logistic regression, class-weighted | 45.6% | 90.6% | 0.606 | 0.961 | 104 | 9 |
+| Naive Bayes | 41.6% | 49.0% | 0.450 | 0.912 | 66 | 49 |
+| Dummy (always predicts "no") | — | 0.0% | 0.000 | 0.500 | 0 | 96 |
 
-> **Model risk note:** The high ROC-AUC reflects this portfolio dataset and holdout split. Before any real banking use, the model would require leakage review, out-of-time validation, fairness testing, drift monitoring, privacy review, and model-risk approval.
-
-### Business Interpretation
-
-In the holdout set, the model correctly identified **94 of 96 actual loan customers** and missed only **2**. It incorrectly targeted **5 non-loan customers**.
-
-From a banking campaign perspective, this model supports targeted outreach by helping marketing teams prioritize customers with stronger loan acceptance probability while keeping unnecessary contact volume low.
+- **No sign of overfitting:** accuracy is 99.4% on training data and 99.3% on the holdout.
+- **The threshold makes no difference:** F1 peaks around 0.50, and the saved 0.49 threshold gives the same confusion matrix as the default.
+- **How to read 0.999:** the model and the threshold were both chosen on this same 96-acceptor holdout, so treat the figures as optimistic. Cross-validation is the next step before quoting them as expected performance.
 
 ---
 
-## Business Value
+## Pipeline and deployment
 
-Retail banks often run personal loan campaigns across large customer bases. A broad campaign may waste marketing spend, overload sales teams, and create poor customer experience by contacting customers with low likelihood of conversion.
-
-This model supports a more targeted campaign strategy by ranking customers based on estimated loan acceptance probability.
-
-Potential business benefits:
-
-- Prioritize high-propensity customers for outreach
-- Reduce unnecessary customer contact
-- Improve sales team focus
-- Support campaign segmentation
-- Connect model metrics to campaign cost and missed opportunity
-- Provide repeatable API-based scoring for future campaign files
-
----
-
-## Project Workflow
-
-```text
-Raw customer data
-        ↓
-Data cleaning and preprocessing
-        ↓
-EDA and statistical analysis
-        ↓
-Feature engineering
-        ↓
-Train-test split
-        ↓
-Model training and evaluation
-        ↓
-Threshold tuning
-        ↓
-Champion model selection
-        ↓
-Model governance review
-        ↓
-Flask prediction API
-        ↓
-Docker / Kubernetes / Terraform templates
-        ↓
-CI validation with GitHub Actions
+```mermaid
+flowchart LR
+    A["Data1.csv +<br/>Data2.csv"] --> B["Join on ID,<br/>clean"]
+    B --> C["Feature<br/>engineering"]
+    C --> D["Train and compare<br/>7 models"]
+    D --> E["Save model,<br/>features, threshold"]
+    E --> F["Flask /predict<br/>(Gunicorn)"]
+    F --> G["Docker image"]
+    G --> H["Kubernetes and<br/>Terraform templates"]
 ```
 
----
-
-## Visual Outputs
-
-### Project Workflow
-
-![Project Workflow](screenshots/project_workflow.png)
-
-### Architecture
-
-![Architecture](screenshots/architecture.png)
-
-### Model Comparison
-
-![Model Comparison](screenshots/model_comparison.png)
-
-### Feature Importance
-
-![Feature Importance](screenshots/feature_importance.png)
-
----
-
-## Model Deployment Summary
-
-The trained Gradient Boosting model is packaged for repeatable customer-level scoring through a lightweight Flask API. The deployment layer is designed to show how the model could be used by a banking analytics or marketing team to score new customer records and return a loan-propensity prediction.
-
-The deployment setup includes:
-
-| Component | Purpose |
+| Component | What it does |
 |---|---|
-| Flask API | Serves the trained model through a `/predict` endpoint |
-| Sample request file | Provides an example customer-scoring payload |
-| Dockerfile | Packages the API and dependencies into a container |
-| Kubernetes manifests | Provides deployment and service templates for container orchestration |
-| Terraform template | Provides an AWS ECR repository template for container image publishing |
-| GitHub Actions CI | Validates Python files, runs tests, and checks Docker build readiness |
+| `scripts/run_pipeline.py` | Runs cleaning, feature engineering, training and artifact export in one command |
+| Flask API | `GET /` health check; `POST /predict` returns a propensity score and a flag for one customer |
+| Docker | Serves the API with Gunicorn on port 5000 |
+| GitHub Actions | On every push, compiles the code, runs the unit tests and builds the Docker image |
+| Kubernetes | Deployment (2 replicas) and service manifests |
+| Terraform | An AWS ECR repository with image scanning, for publishing the container |
 
-This repository is **structured for local and containerized deployment readiness**. It includes infrastructure templates for Docker, Kubernetes, Terraform, and CI validation, but it does **not** claim a live AWS, EKS, or Kubernetes production deployment.
+The Kubernetes and Terraform files are templates. Nothing is deployed to a live cloud environment.
 
 ---
 
-## How to Run Locally
+## How to run
 
-### 1. Create and activate environment
+Requires Python 3.11.
 
 ```bash
+git clone https://github.com/namarshi-data/bank-loan-propensity-mlops.git
+cd bank-loan-propensity-mlops
 python -m venv .venv
-```
-
-Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-macOS/Linux:
-
-```bash
-source .venv/bin/activate
-```
-
-### 2. Install dependencies
-
-```bash
-python -m pip install --upgrade pip
+source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 3. Add raw data locally
-
-Place the raw files here:
-
-```text
-data/raw/Data1.csv
-data/raw/Data2.csv
-```
-
-Raw data is intentionally excluded from GitHub.
-
-### 4. Run the full pipeline
+Place `Data1.csv` and `Data2.csv` in `data/raw/` (not included in the repo), then train. The trained model is saved to `flask_app/model/`.
 
 ```bash
 python scripts/run_pipeline.py
 ```
 
-### 5. Run the Flask API
+Start the API and score the sample customer:
 
 ```bash
-python flask_app/app.py
-```
-
-Send a test prediction request:
-
-```bash
+python -m flask_app.app
 curl -X POST http://localhost:5000/predict \
   -H "Content-Type: application/json" \
   -d @flask_app/sample_request.json
 ```
 
-### 6. Optional: Run with Docker
+Or run the API in Docker, after training:
 
 ```bash
-docker build -f docker/Dockerfile -t bank-loan-propensity-api:latest .
-docker run -p 5000:5000 bank-loan-propensity-api:latest
+docker build -f docker/Dockerfile -t bank-loan-propensity-api .
+docker run -p 5000:5000 bank-loan-propensity-api
 ```
 
-Detailed Kubernetes, Terraform, and CI instructions are available in `docs/deployment_guide.md`.
+Run the tests with `pytest`. Kubernetes and Terraform steps are in the [deployment guide](docs/deployment_guide.md).
 
 ---
 
-## Detailed Documentation
+## Repository structure
 
-Additional technical documentation is available in the `docs/` folder:
-
-- `docs/model_card.md`
-- `docs/model_results_summary.md`
-- `docs/deployment_guide.md`
-- `docs/recruiter_review_notes.md`
-
----
-
-## Tools & Skills Demonstrated
-
-| Area | Tools / Methods | Skills Demonstrated |
-|---|---|---|
-| Data analysis | Python, Pandas, NumPy, SciPy | Data cleaning, preprocessing, EDA, statistical review, feature analysis |
-| Machine learning | Scikit-Learn, Imbalanced-Learn, Gradient Boosting | Classification modelling, class imbalance handling, threshold tuning, model comparison |
-| Model evaluation | Precision, recall, F1, ROC-AUC, confusion matrix | Business-focused model evaluation, false positive / false negative interpretation |
-| Banking analytics | Loan propensity scoring, customer segmentation, campaign targeting | Marketing prioritization, customer-level analysis, campaign efficiency analysis |
-| Model governance | Leakage review, fairness considerations, drift monitoring notes | Responsible model use, risk awareness, production-readiness thinking |
-| API development | Flask, REST API, Joblib | Model serving, customer-level prediction endpoint, API contract testing |
-| MLOps readiness | Docker, Kubernetes templates, Terraform template, GitHub Actions CI | Containerization, deployment templates, automated validation, repeatable pipeline execution |
+```text
+├── src/                  cleaning, feature engineering, training, evaluation, prediction
+├── scripts/              run_pipeline.py
+├── notebooks/            01–06: data understanding to model selection and governance
+├── flask_app/            API, sample request; trained artifacts are written to model/
+├── docker/               Dockerfile
+├── kubernetes/           deployment and service manifests
+├── terraform/            AWS ECR repository template
+├── tests/                preprocessing and feature-contract tests
+└── docs/                 model card, results summary, deployment guide
+```
 
 ---
 
-## Target Roles This Project Supports
+## Scope and limitations
 
-| Target Role | Why This Project Fits |
-|---|---|
-| Financial Data Analyst | Banking use case, customer-level analysis, business interpretation, campaign KPI thinking |
-| Banking Analytics Analyst | Loan propensity modelling, segmentation, customer targeting, threshold strategy |
-| Data Analyst | Data cleaning, EDA, statistical analysis, visualization, business insights |
-| Machine Learning Analyst | Classification modelling, model comparison, threshold tuning, feature importance |
-| Junior Data Scientist | End-to-end supervised learning workflow with business evaluation |
-| Analytics Engineer / MLOps Analyst | Reusable pipeline, API, Docker, CI, deployment templates |
+- This is a single 5,000-customer dataset from one campaign. Results don't show how the model would perform on another bank or a later campaign.
+- The model and threshold were selected on the holdout, so cross-validation and an out-of-time test are needed before relying on the reported figures.
+- Column names are anonymized (for example `HiddenScore` and `Level`), so the business meaning of some drivers needs confirming with the data owner.
+- The model is for campaign prioritization only. Production use would need fairness testing, privacy and consent review, drift monitoring and model-risk approval.
 
 ---
 
-## Future Enhancements
+## About the author
 
-- Add SQL-based data extraction and analytics layer
-- Add Power BI dashboard for campaign monitoring
-- Add MLflow experiment tracking and model registry workflow
-- Add fairness, bias, and drift monitoring
-- Add batch scoring for customer campaign files
+**Namarshi Palit**, Data Analyst in Toronto, focused on banking analytics, BI reporting, data quality and reconciliation.
 
----
-
-## Important Notes
-
-This project is a portfolio demonstration. It shows a professional end-to-end machine learning workflow and deployment-ready structure, but it does not represent an approved production banking model.
-
-The repository intentionally excludes raw data, processed datasets, model artifacts, cloud credentials, Terraform state files, and generated outputs from version control.
-
-The model is intended for campaign prioritization and analytical decision support, not automated credit approval, decline, or customer decisioning.
-
-It is designed as a professional portfolio project for Canadian banking analytics, financial data analyst, data scientist, machine learning analyst, and MLOps-oriented roles.
+[GitHub](https://github.com/namarshi-data) · [LinkedIn](https://www.linkedin.com/in/namarshi-palit-1a9534186) · namarshi.palit.official@gmail.com
