@@ -7,6 +7,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from sklearn.dummy import DummyClassifier
+from sklearn.model_selection import StratifiedKFold, cross_validate
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import GaussianNB
@@ -173,6 +174,34 @@ def save_artifacts(
     joblib.dump(float(threshold), threshold_path)
 
 
+def cross_validate_champion(
+    X_train,
+    y_train,
+    n_splits: int = 5,
+    random_state: int = RANDOM_STATE,
+) -> dict[str, float]:
+    """5-fold stratified cross-validation of the champion on the training data only.
+
+    Gives a performance estimate that does not reuse the holdout, which is also used
+    to choose the threshold. F1, precision and recall use the default 0.50 cut-off.
+    """
+    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    scores = cross_validate(
+        build_final_model(random_state=random_state),
+        X_train,
+        y_train,
+        cv=cv,
+        scoring={"roc_auc": "roc_auc", "f1": "f1", "precision": "precision", "recall": "recall"},
+    )
+    summary: dict[str, float] = {}
+    for metric in ["roc_auc", "f1", "precision", "recall"]:
+        values = scores[f"test_{metric}"]
+        summary[f"cv_{metric}_mean"] = round(float(values.mean()), 4)
+        summary[f"cv_{metric}_std"] = round(float(values.std()), 4)
+        summary[f"cv_{metric}_min"] = round(float(values.min()), 4)
+    return summary
+
+
 def train_final_model(
     train_path: str | Path = TRAIN_DATA_PATH,
     test_path: str | Path = TEST_DATA_PATH,
@@ -185,6 +214,8 @@ def train_final_model(
     selection should be performed on a validation set before final test review.
     """
     X_train, X_test, y_train, y_test = load_train_test_data(train_path, test_path)
+
+    cv_summary = cross_validate_champion(X_train, y_train)
 
     final_model = build_final_model()
     final_model.fit(X_train, y_train)
@@ -205,6 +236,8 @@ def train_final_model(
         "Gradient Boosting - Champion",
         threshold=selected_threshold,
     )
+
+    metrics.update(cv_summary)
 
     if save_model:
         save_artifacts(final_model, X_train.columns.tolist(), selected_threshold)

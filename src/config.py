@@ -30,6 +30,8 @@ TEST_DATA_PATH = PROCESSED_DATA_DIR / "03_test_data.csv"
 MODEL_PATH = MODEL_DIR / "loan_propensity_model.joblib"
 FEATURE_NAMES_PATH = MODEL_DIR / "feature_names.joblib"
 THRESHOLD_PATH = MODEL_DIR / "classification_threshold.joblib"
+# Reference values saved at training time and reused when scoring single customers.
+FEATURE_REFERENCE_PATH = MODEL_DIR / "feature_reference.json"
 
 TARGET_COL = "LoanOnCard"
 ID_COL = "ID"

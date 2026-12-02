@@ -7,6 +7,7 @@ engagement, and mortgage exposure.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +16,7 @@ from sklearn.model_selection import train_test_split
 from src.config import (
     BASE_MODEL_FEATURES,
     CLEANED_DATA_PATH,
+    FEATURE_REFERENCE_PATH,
     ID_COL,
     MODEL_FEATURES,
     RANDOM_STATE,
@@ -38,8 +40,17 @@ def load_cleaned_data(file_path: str | Path = CLEANED_DATA_PATH) -> pd.DataFrame
     return pd.read_csv(file_path)
 
 
-def engineer_customer_features(data: pd.DataFrame) -> pd.DataFrame:
-    """Create explainable customer-level features used for modeling and scoring."""
+def engineer_customer_features(
+    data: pd.DataFrame,
+    monthly_spend_median: float | None = None,
+) -> pd.DataFrame:
+    """Create explainable customer-level features used for modeling and scoring.
+
+    ``monthly_spend_median`` must be the value saved at training time when scoring new
+    customers. If it is None, the median of ``data`` is used, which is only correct for
+    the full training dataset: for a single customer it would always be that
+    customer's own spend.
+    """
     engineered_data = data.copy()
 
     missing_base_features = [
@@ -49,6 +60,12 @@ def engineer_customer_features(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"Missing base features: {missing_base_features}")
 
     engineered_data["CustomerSince"] = engineered_data["CustomerSince"].clip(lower=0)
+
+    spend_median = (
+        float(monthly_spend_median)
+        if monthly_spend_median is not None
+        else float(engineered_data["MonthlyAverageSpend"].median())
+    )
 
     engineered_data["MortgageFlag"] = (engineered_data["Mortgage"] > 0).astype(int)
     engineered_data["RelationshipProductCount"] = engineered_data[
@@ -64,7 +81,7 @@ def engineer_customer_features(data: pd.DataFrame) -> pd.DataFrame:
     engineered_data["ValueSegmentScore"] = (
         engineered_data["Level"]
         + engineered_data["FixedDepositAccount"]
-        + (engineered_data["MonthlyAverageSpend"] >= engineered_data["MonthlyAverageSpend"].median()).astype(int)
+        + (engineered_data["MonthlyAverageSpend"] >= spend_median).astype(int)
     )
 
     return engineered_data
@@ -74,9 +91,10 @@ def prepare_modeling_dataset(
     data: pd.DataFrame,
     drop_identifier: bool = True,
     drop_zipcode: bool = True,
+    monthly_spend_median: float | None = None,
 ) -> pd.DataFrame:
     """Prepare cleaned customer data for supervised model training."""
-    modeling_data = engineer_customer_features(data)
+    modeling_data = engineer_customer_features(data, monthly_spend_median=monthly_spend_median)
 
     columns_to_drop: list[str] = []
     if drop_identifier and ID_COL in modeling_data.columns:
@@ -152,6 +170,16 @@ def save_train_test_data(
     test_data.to_csv(test_path, index=False)
 
 
+def save_feature_reference(
+    reference: dict,
+    reference_path: str | Path = FEATURE_REFERENCE_PATH,
+) -> None:
+    """Save feature reference values needed at scoring time."""
+    reference_path = Path(reference_path)
+    ensure_directory(reference_path.parent)
+    reference_path.write_text(json.dumps(reference, indent=2), encoding="utf-8")
+
+
 def run_feature_engineering(
     cleaned_data_path: str | Path = CLEANED_DATA_PATH,
     train_output_path: str | Path = TRAIN_DATA_PATH,
@@ -159,7 +187,13 @@ def run_feature_engineering(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """Run feature engineering and save train-test datasets."""
     data = load_cleaned_data(cleaned_data_path)
-    modeling_data = prepare_modeling_dataset(data)
+
+    # Same median the training features have always used (all cleaned customers),
+    # saved so the API scores single customers with the training value.
+    monthly_spend_median = float(data["MonthlyAverageSpend"].median())
+    save_feature_reference({"monthly_spend_median": monthly_spend_median})
+
+    modeling_data = prepare_modeling_dataset(data, monthly_spend_median=monthly_spend_median)
     X, y = split_features_target(modeling_data)
     X_train, X_test, y_train, y_test = create_train_test_split(X, y)
 

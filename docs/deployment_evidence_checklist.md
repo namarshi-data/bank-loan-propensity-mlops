@@ -3,7 +3,7 @@
 ## Local API Evidence
 
 ```bash
-python flask_app/app.py
+python -m flask_app.app
 curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d @flask_app/sample_request.json
 ```
 

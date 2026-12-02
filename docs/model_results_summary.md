@@ -25,15 +25,13 @@ The model is framed as a **marketing and campaign prioritization solution**, not
 
 The modelling process compared several baseline and candidate models, including:
 
-- Dummy Classifier
-- Logistic Regression
-- Weighted Logistic Regression
-- Naive Bayes
-- Support Vector Machine
-- Decision Tree
-- Random Forest
-- Gradient Boosting
-- Resampling-based experiments
+- Dummy classifier (always predicts "no")
+- Logistic regression
+- Class-weighted logistic regression
+- Gaussian naive Bayes
+- Decision tree (depth 6)
+- Random forest
+- Gradient boosting
 
 The champion model was selected using both statistical performance and business interpretation.
 
@@ -44,8 +42,8 @@ The champion model was selected using both statistical performance and business 
 | Item | Value |
 |---|---|
 | Champion model | Gradient Boosting classifier |
-| Selected threshold | 0.49 |
-| Selection logic | Balance likely-customer capture with campaign efficiency |
+| Saved threshold | 0.49 |
+| Selection logic | Best F1 in a 0.05–0.95 threshold scan on the holdout; 0.49 gives the same confusion matrix as 0.50 |
 
 ---
 
@@ -92,37 +90,36 @@ The selected model supports a targeted outreach strategy by prioritizing custome
 
 ## Feature Importance Summary
 
-The strongest model drivers were related to customer value, banking relationship strength, internal scoring, and spending behaviour.
+Gradient boosting feature importance:
 
-| Rank | Feature | Business Interpretation |
-|---:|---|---|
-| 1 | HighestSpend | Higher transaction value may indicate stronger borrowing potential |
-| 2 | Level | Relationship tier or customer segment may indicate product fit |
-| 3 | HiddenScore | Internal score may capture customer quality or engagement signals |
-| 4 | MonthlyAverageSpend | Spending behaviour may indicate financial activity and product need |
-| 5 | FixedDepositAccount | Existing banking relationship may indicate product cross-sell opportunity |
+| Rank | Feature | Importance |
+|---:|---|---:|
+| 1 | Level | 0.372 |
+| 2 | HighestSpend | 0.361 |
+| 3 | HiddenScore | 0.146 |
+| 4 | MonthlyAverageSpend | 0.070 |
+| 5 | ValueSegmentScore | 0.021 |
+| 6 | FixedDepositAccount | 0.017 |
+
+The top four features account for 95% of importance; the six engineered features together account for less than 3% (source: `screenshots/feature_importance.png`). Column names are anonymized, so the business meaning of `Level` and `HiddenScore` needs confirming with the data owner.
 
 ### Governance Note
 
-Feature importance should be used for model understanding, not as automatic customer-facing explanation. In production, features such as `HiddenScore` would require lineage and leakage review.
+Feature importance should be used for model understanding, not as automatic customer-facing explanation. In production, anonymized features such as `HiddenScore` would require lineage and leakage review.
 
 ---
 
-## Why Threshold Tuning Matters
+## Threshold
 
-The default threshold is not always the best business threshold. In this project, the threshold was tuned to improve the balance between:
+A scan of thresholds from 0.05 to 0.95 found F1 flat around 0.50: the saved 0.49 threshold gives exactly the same confusion matrix as the default. The threshold is a campaign-capacity decision; for a larger or smaller outreach budget, pick the threshold that matches the number of customers the team can contact.
 
-- Capturing likely loan customers
-- Reducing unnecessary outreach
-- Supporting a campaign strategy that can be implemented by business teams
-
-A banking analytics project should connect model metrics to operational decisions rather than reporting accuracy alone.
+Both the model and the threshold were chosen on the same 996-customer holdout, so the reported figures are optimistic. Cross-validation on the training data is the next step.
 
 ---
 
 ## Model Risk and Limitations
 
-The high ROC-AUC should be interpreted carefully. It reflects this portfolio dataset and holdout split, not guaranteed real-world production performance.
+The high ROC-AUC should be interpreted carefully. It reflects this dataset and a holdout that was also used to choose the model and threshold, not expected real-world performance.
 
 Before real banking use, the model would require:
 
@@ -140,4 +137,4 @@ Before real banking use, the model would require:
 
 ## Summary
 
-The Gradient Boosting champion model achieved strong holdout performance and translated model output into a practical campaign prioritization workflow. The project demonstrates data cleaning, feature engineering, model comparison, threshold tuning, business error interpretation, and governance awareness for a retail banking analytics use case.
+The Gradient Boosting champion model achieved strong holdout performance and translated model output into a practical campaign prioritization workflow. A single depth-6 decision tree comes within 0.02 F1 of the champion and is the natural rule-based challenger if explainability matters more than four extra missed acceptors.

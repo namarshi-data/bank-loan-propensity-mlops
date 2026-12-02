@@ -97,7 +97,7 @@ model artifact export
 After training the model, start the API:
 
 ```bash
-python flask_app/app.py
+python -m flask_app.app
 ```
 
 Send a test prediction request:

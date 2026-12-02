@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 from flask import Flask, jsonify, request
 
-from src.predict import predict_customer
+# Allow `python flask_app/app.py` as well as `python -m flask_app.app` from the repo root.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.predict import predict_customer  # noqa: E402
 
 app = Flask(__name__)
 

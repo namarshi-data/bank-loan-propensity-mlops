@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import json
+
 import joblib
 import pandas as pd
 
 from src.config import (
     DEFAULT_CLASSIFICATION_THRESHOLD,
     FEATURE_NAMES_PATH,
+    FEATURE_REFERENCE_PATH,
     MODEL_PATH,
     THRESHOLD_PATH,
 )
@@ -41,9 +44,20 @@ def load_artifacts(
     return model, feature_names, float(threshold)
 
 
+def load_feature_reference(reference_path: str | Path = FEATURE_REFERENCE_PATH) -> dict:
+    """Load feature reference values saved at training time."""
+    reference_path = Path(reference_path)
+    if not reference_path.exists():
+        raise FileNotFoundError(
+            f"Feature reference not found: {reference_path}. Rerun scripts/run_pipeline.py."
+        )
+    return json.loads(reference_path.read_text(encoding="utf-8"))
+
+
 def prepare_customer_input(
     customer_data: dict | pd.DataFrame,
     feature_names: list[str],
+    monthly_spend_median: float | None = None,
 ) -> pd.DataFrame:
     """Validate, feature-engineer, and order customer input for prediction."""
     if isinstance(customer_data, dict):
@@ -53,7 +67,11 @@ def prepare_customer_input(
     else:
         raise TypeError("customer_data must be a dictionary or pandas DataFrame.")
 
-    customer_features = engineer_customer_features(customer_df)
+    if monthly_spend_median is None:
+        monthly_spend_median = load_feature_reference()["monthly_spend_median"]
+    customer_features = engineer_customer_features(
+        customer_df, monthly_spend_median=monthly_spend_median
+    )
 
     missing_features = [
         feature for feature in feature_names if feature not in customer_features.columns

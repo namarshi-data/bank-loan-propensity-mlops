@@ -6,12 +6,12 @@ This model predicts the probability that a retail banking customer will accept a
 
 | Item | Description |
 |---|---|
-| Project | Banking Loan Propensity Analytics & MLOps Deployment |
+| Project | Bank Loan Propensity Model with a Flask API and MLOps Pipeline |
 | Business use case | Personal loan campaign prioritization |
 | Model type | Binary classification |
 | Target variable | `LoanOnCard` |
 | Champion model | Gradient Boosting classifier |
-| Classification threshold | 0.49 |
+| Classification threshold | 0.49 (same confusion matrix as 0.50) |
 | Primary users | Banking analytics, marketing analytics, campaign strategy, data science teams |
 | Intended output | Loan acceptance probability and high/low propensity label |
 
@@ -84,32 +84,26 @@ For a loan marketing campaign, this trade-off supports targeted outreach while l
 
 ## Threshold Strategy
 
-The champion model uses a tuned threshold of **0.49** instead of relying only on the default 0.50 threshold.
-
-The threshold was selected to balance:
-
-- Capturing likely loan customers
-- Reducing missed conversion opportunities
-- Controlling unnecessary campaign outreach
-- Supporting practical campaign execution
+The saved threshold is **0.49**, the best F1 in a 0.05–0.95 scan. It gives the same confusion matrix as the default 0.50, so threshold tuning did not change the result. The threshold was chosen on the holdout, which also produced the reported metrics.
 
 ---
 
 ## Key Model Drivers
 
-The strongest model drivers were related to customer value, spending behaviour, internal scoring, and existing banking relationships.
+| Rank | Feature | Importance |
+|---:|---|---:|
+| 1 | Level | 0.372 |
+| 2 | HighestSpend | 0.361 |
+| 3 | HiddenScore | 0.146 |
+| 4 | MonthlyAverageSpend | 0.070 |
+| 5 | ValueSegmentScore | 0.021 |
+| 6 | FixedDepositAccount | 0.017 |
 
-| Rank | Feature |
-|---:|---|
-| 1 | HighestSpend |
-| 2 | Level |
-| 3 | HiddenScore |
-| 4 | MonthlyAverageSpend |
-| 5 | FixedDepositAccount |
+The top four features account for 95% of importance; the six engineered features together account for less than 3% (source: `screenshots/feature_importance.png`). Column names are anonymized, so the business meaning of `Level` and `HiddenScore` needs confirming with the data owner.
 
 ### Governance Note on `HiddenScore`
 
-`HiddenScore` is treated as an internal customer scoring attribute available before campaign decisioning. In a real banking environment, this field would require lineage review to confirm that it does not leak the target outcome or encode restricted/proxy information.
+`HiddenScore` is an anonymized attribute (four values, 1–4) assumed to be available before campaign decisioning. In a real banking environment, this field would require lineage review to confirm that it does not leak the target outcome or encode restricted/proxy information.
 
 ---
 
@@ -123,7 +117,7 @@ Key validation considerations:
 - Confusion matrix interpretation
 - False positive and false negative business impact
 - Class imbalance awareness
-- Threshold tuning documentation
+- Threshold selection documentation
 - Feature importance interpretation
 - Reproducible train-test workflow
 - API prediction contract validation
@@ -132,7 +126,7 @@ Key validation considerations:
 
 ## Model Risk Notes
 
-The high ROC-AUC reflects this portfolio dataset and holdout split. Before real banking use, the model would require additional controls and independent review.
+The high ROC-AUC reflects this dataset and a holdout that was also used to choose the model and threshold. Before real banking use, the model would require additional controls and independent review.
 
 Required production controls would include:
 
@@ -166,4 +160,4 @@ If implemented in a real banking environment, the model should be monitored for:
 
 ## Responsible Use Statement
 
-This project is a portfolio demonstration of a banking analytics and MLOps workflow. It is intended to show technical, analytical, and governance awareness. It does not represent an approved production banking model and should not be used for real customer decisioning without formal validation, controls, and approval.
+This model has not been independently validated or approved. It should not be used for real customer decisioning without formal validation, controls and approval.

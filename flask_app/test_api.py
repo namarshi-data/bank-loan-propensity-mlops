@@ -1,7 +1,7 @@
 """Local smoke test for the Flask API.
 
 Run after starting the API with:
-    python flask_app/app.py
+    python -m flask_app.app
 """
 
 from __future__ import annotations
