@@ -64,7 +64,7 @@ Raw data, processed datasets, and model artifacts are intentionally excluded fro
 
 ## Model Performance Summary
 
-| Metric | Test set, scored once | 5-fold CV on training customers (mean ± sd) | v1.0.0 holdout (model and threshold chosen on it) |
+| Metric | Test set, scored once | 5-fold CV on training customers (mean ± sd) | Original holdout (model and threshold chosen on it) |
 |---|---:|---:|---:|
 | Precision | 97.89% | 97.16% ± 1.20 | 94.95% |
 | Recall | 96.88% | 87.77% ± 3.32 | 97.92% |
@@ -76,7 +76,7 @@ Raw data, processed datasets, and model artifacts are intentionally excluded fro
 | False Negatives | 3 | | 2 |
 | Actual Positives | 96 | | 96 |
 
-Source: `reports/results.json` (new) and `reports/baseline_v1.0.0_pipeline_output.txt` (v1.0.0). Treat the cross-validation F1 of about 0.92 as expected performance: the single test score is above all five folds (0.894 to 0.940), so these 96 test acceptors are an easier-than-average sample.
+Source: `reports/results.json` (new) and `reports/baseline_original_pipeline_output.txt` (original). Treat the cross-validation F1 of about 0.92 as expected performance: the single test score is above all five folds (0.894 to 0.940), so these 96 test acceptors are an easier-than-average sample.
 
 ### Business Interpretation
 
