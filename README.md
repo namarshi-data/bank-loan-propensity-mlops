@@ -46,18 +46,18 @@
 
 In plain English: the model never saw, and was never tuned on, the customers it is graded on. 20% of customers (996, of whom 96 accepted) were set aside first. Every choice was made on the other 80%: which model, its settings and the probability cut-off. The set-aside customers were scored once, at the very end.
 
-Technically: a stratified 80/20 split (seed 42, the same 996 customers as v1.0.0); stratified 5-fold cross-validation on the 3,984 training customers over 37 candidates (seven model families, with small grids for the three tree models), ranked by PR-AUC; the cut-off that maximises F1 on out-of-fold predictions (0.56); a refit on all training customers; one score on the test set. Every figure below is in [`reports/results.json`](reports/results.json) and [`reports/cv_model_comparison.csv`](reports/cv_model_comparison.csv), written by `scripts/run_pipeline.py`.
+Technically: a stratified 80/20 split (seed 42, the same 996 customers as the original version); stratified 5-fold cross-validation on the 3,984 training customers over 37 candidates (seven model families, with small grids for the three tree models), ranked by PR-AUC; the cut-off that maximises F1 on out-of-fold predictions (0.56); a refit on all training customers; one score on the test set. Every figure below is in [`reports/results.json`](reports/results.json) and [`reports/cv_model_comparison.csv`](reports/cv_model_comparison.csv), written by `scripts/run_pipeline.py`.
 
 ### Old and new results
 
 | | Precision | Recall | F1 | ROC-AUC | PR-AUC | Flagged | Missed acceptors |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| v1.0.0: holdout, model and cut-off chosen on it | 94.9% | 97.9% | 0.964 | 0.999 | not reported | 99 | 2 |
-| v1.0.0: 5-fold CV of the same model, run but not reported (mean ± sd) | 95.3% ± 1.9 | 88.0% ± 3.2 | 0.915 ± 0.014 | 0.997 ± 0.001 | not reported | | |
+| Original: holdout, model and cut-off chosen on it | 94.9% | 97.9% | 0.964 | 0.999 | not reported | 99 | 2 |
+| Original: 5-fold CV of the same model, run but not reported (mean ± sd) | 95.3% ± 1.9 | 88.0% ± 3.2 | 0.915 ± 0.014 | 0.997 ± 0.001 | not reported | | |
 | **New: test set, scored once** | **97.9%** | **96.9%** | **0.974** | **0.999** | **0.995** | **95** | **3** |
 | New: 5-fold CV on training customers (mean ± sd) | 97.2% ± 1.2 | 87.8% ± 3.3 | 0.922 ± 0.016 | 0.998 ± 0.001 | 0.981 ± 0.007 | | |
 
-v1.0.0 figures are from [`reports/baseline_v1.0.0_pipeline_output.txt`](reports/baseline_v1.0.0_pipeline_output.txt), the v1.0.0 pipeline re-run on the same data. Its CV figures use a 0.50 cut-off; the new CV figures use the chosen 0.56.
+Original figures are from [`reports/baseline_original_pipeline_output.txt`](reports/baseline_original_pipeline_output.txt), the original pipeline (before the fix) re-run on the same data. Its CV figures use a 0.50 cut-off; the new CV figures use the chosen 0.56.
 
 ### How to read these results
 

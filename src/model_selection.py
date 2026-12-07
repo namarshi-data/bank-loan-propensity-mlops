@@ -58,8 +58,8 @@ def _logistic(class_weight=None, random_state: int = RANDOM_STATE):
 def get_candidate_grid(random_state: int = RANDOM_STATE) -> dict[str, object]:
     """Return every model and setting compared in cross-validation.
 
-    The seven model families of v1.0.0 are kept, and the three tree models get a
-    small grid of settings around their v1.0.0 values.
+    The seven original model families are kept, and the three tree models get a
+    small grid of settings around their original values.
     """
     candidates: dict[str, object] = {
         "Dummy (always no)": DummyClassifier(strategy="most_frequent"),

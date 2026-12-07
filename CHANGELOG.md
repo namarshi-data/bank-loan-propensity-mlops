@@ -1,32 +1,32 @@
 # Changelog
 
-All notable changes to this project are documented in this file.
+All notable changes to this project are documented in this file, newest first.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+with entries labelled by date.
 
-## [Unreleased]
+## 2026-12-07: honest evaluation
 
 ### Changed
 
 - Model selection is now honest: the model, its settings and the decision
   threshold are all chosen with stratified 5-fold cross-validation on the 80%
   training customers, and the 996-customer test set is scored once, at the end.
-  v1.0.0 chose the model and the threshold on the same holdout it reported.
-- 37 candidates are compared (the seven v1.0.0 model families, with small
+  The original version chose the model and the threshold on the same holdout it reported.
+- 37 candidates are compared (the seven original model families, with small
   settings grids for decision tree, random forest and gradient boosting), ranked
   by PR-AUC. The champion is gradient boosting with 200 trees, learning rate 0.1
-  and depth 4 (v1.0.0: 100 trees, depth 3).
+  and depth 4 (originally 100 trees, depth 3).
 - The decision threshold is chosen on out-of-fold training predictions: 0.56
-  (v1.0.0: 0.48, chosen on the holdout). The v1.0.0 README and docs said 0.49,
-  but the v1.0.0 code saves 0.48 (`reports/baseline_v1.0.0_pipeline_output.txt`);
+  (originally 0.48, chosen on the holdout). The original README and docs said
+  0.49, but the original code saves 0.48 (`reports/baseline_original_pipeline_output.txt`);
   both give the same holdout confusion matrix.
 - Reported results, old and new (`reports/results.json`,
-  `reports/baseline_v1.0.0_pipeline_output.txt`):
+  `reports/baseline_original_pipeline_output.txt`):
 
   | | Precision | Recall | F1 | ROC-AUC | PR-AUC |
   |---|---:|---:|---:|---:|---:|
-  | v1.0.0 holdout | 0.9495 | 0.9792 | 0.9641 | 0.9991 | not reported |
+  | Original holdout | 0.9495 | 0.9792 | 0.9641 | 0.9991 | not reported |
   | Test set, scored once | 0.9789 | 0.9688 | 0.9738 | 0.9993 | 0.9946 |
   | 5-fold CV mean | 0.9716 | 0.8777 | 0.9217 | 0.9976 | 0.9810 |
   | 5-fold CV std | 0.0120 | 0.0332 | 0.0157 | 0.0008 | 0.0067 |
@@ -63,12 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The monthly spend median behind `ValueSegmentScore` is now learned from
-  training customers only (v1.0.0 used all customers, test set included). The
+  training customers only (the original version used all customers, test set included). The
   value is 1.5 either way on this data, so no feature changes.
 
-## [1.0.0] - 2026-12-01
+## 2026-12-01: original version
 
-Baseline as published before the honest-evaluation fix.
+As published before the honest-evaluation fix.
 
-[Unreleased]: https://github.com/namarshi-data/bank-loan-propensity-mlops/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/namarshi-data/bank-loan-propensity-mlops/releases/tag/v1.0.0

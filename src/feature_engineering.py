@@ -190,7 +190,7 @@ def split_cleaned_customers(
 
     The split happens before any statistic is learned from the data, so nothing from
     the test customers leaks into the features. With the same seed and row order it
-    selects the same customers as the v1.0.0 split, so old and new test numbers are
+    selects the same customers as the original split, so old and new test numbers are
     computed on the same 996 people.
     """
     train_rows, test_rows = train_test_split(
@@ -213,8 +213,8 @@ def run_feature_engineering(
     train_rows, test_rows = split_cleaned_customers(data)
 
     # Learned from training customers only, and saved so the API scores single
-    # customers with the same value. v1.0.0 used the median of all customers,
-    # test set included.
+    # customers with the same value. The original version used the median of all
+    # customers, test set included.
     monthly_spend_median = float(train_rows["MonthlyAverageSpend"].median())
     save_feature_reference(
         {"monthly_spend_median": monthly_spend_median},

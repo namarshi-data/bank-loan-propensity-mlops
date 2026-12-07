@@ -50,7 +50,7 @@ All 37 candidates were compared with stratified 5-fold cross-validation on the t
 
 ## Performance
 
-| Metric | Test set, scored once | 5-fold CV on training customers (mean ± sd) | v1.0.0 holdout (model and threshold chosen on it) |
+| Metric | Test set, scored once | 5-fold CV on training customers (mean ± sd) | Original holdout (model and threshold chosen on it) |
 |---|---:|---:|---:|
 | Precision | 97.89% | 97.16% ± 1.20 | 94.95% |
 | Recall | 96.88% | 87.77% ± 3.32 | 97.92% |
@@ -62,7 +62,7 @@ All 37 candidates were compared with stratified 5-fold cross-validation on the t
 | False Negatives | 3 | | 2 |
 | Actual Positives | 96 | | 96 |
 
-Source: `reports/results.json` (new) and `reports/baseline_v1.0.0_pipeline_output.txt` (v1.0.0). Treat the cross-validation F1 of about 0.92 as expected performance: the single test score is above all five folds (0.894 to 0.940), so these 96 test acceptors are an easier-than-average sample.
+Source: `reports/results.json` (new) and `reports/baseline_original_pipeline_output.txt` (original). Treat the cross-validation F1 of about 0.92 as expected performance: the single test score is above all five folds (0.894 to 0.940), so these 96 test acceptors are an easier-than-average sample.
 
 ---
 
@@ -117,7 +117,7 @@ Feature importance should be used for model understanding, not as automatic cust
 
 The threshold, 0.56, maximises F1 on out-of-fold predictions for the training customers (`reports/oof_threshold_scan.csv`), so the test set played no part in choosing it. The threshold is ultimately a campaign-capacity decision; for a larger or smaller outreach budget, pick the threshold that matches the number of customers the team can contact.
 
-In v1.0.0 the model and the threshold were both chosen on the same 996-customer holdout that produced the reported figures, which made those figures optimistic.
+In the original version the model and the threshold were both chosen on the same 996-customer holdout that produced the reported figures, which made those figures optimistic.
 
 ---
 
