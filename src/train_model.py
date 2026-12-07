@@ -7,26 +7,16 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
-from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.naive_bayes import GaussianNB
-from sklearn.pipeline import Pipeline as SklearnPipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.tree import DecisionTreeClassifier
 
 from src.config import (
-    DEFAULT_CLASSIFICATION_THRESHOLD,
     FEATURE_NAMES_PATH,
     MODEL_PATH,
-    RANDOM_STATE,
     REPORTS_DIR,
     TARGET_COL,
     TEST_DATA_PATH,
     THRESHOLD_PATH,
     TRAIN_DATA_PATH,
 )
-from src.evaluate_model import evaluate_classifier
 from src.model_selection import score_test_set_once, select_model_and_threshold
 from src.utils import ensure_directory
 
@@ -60,99 +50,6 @@ def load_train_test_data(
     y_test = test_data[target_col].astype(int)
 
     return X_train, X_test, y_train, y_test
-
-
-def get_candidate_models(random_state: int = RANDOM_STATE) -> dict[str, object]:
-    """Return baseline and challenger models used during development."""
-    return {
-        "Dummy Classifier": DummyClassifier(
-            strategy="most_frequent",
-            random_state=random_state,
-        ),
-        "Logistic Regression": SklearnPipeline(
-            steps=[
-                ("scaler", StandardScaler()),
-                ("model", LogisticRegression(max_iter=1000, random_state=random_state)),
-            ]
-        ),
-        "Weighted Logistic Regression": SklearnPipeline(
-            steps=[
-                ("scaler", StandardScaler()),
-                (
-                    "model",
-                    LogisticRegression(
-                        max_iter=1000,
-                        class_weight="balanced",
-                        random_state=random_state,
-                    ),
-                ),
-            ]
-        ),
-        "Naive Bayes": GaussianNB(),
-        "Decision Tree": DecisionTreeClassifier(
-            max_depth=6,
-            min_samples_leaf=20,
-            random_state=random_state,
-        ),
-        "Random Forest": RandomForestClassifier(
-            n_estimators=200,
-            max_depth=8,
-            min_samples_leaf=10,
-            class_weight="balanced_subsample",
-            random_state=random_state,
-            n_jobs=-1,
-        ),
-        "Gradient Boosting": build_final_model(random_state=random_state),
-    }
-
-
-def build_final_model(random_state: int = RANDOM_STATE) -> GradientBoostingClassifier:
-    """Create the v1.0.0 champion settings, kept for notebook 05."""
-    return GradientBoostingClassifier(
-        n_estimators=100,
-        learning_rate=0.10,
-        max_depth=3,
-        random_state=random_state,
-    )
-
-
-def train_and_evaluate_candidates(
-    X_train,
-    X_test,
-    y_train,
-    y_test,
-    threshold: float = DEFAULT_CLASSIFICATION_THRESHOLD,
-) -> tuple[pd.DataFrame, dict[str, object]]:
-    """Train candidate models and score them on the test set (v1.0.0 method).
-
-    Kept so notebook 05 still runs. Comparing models on the test set is what made
-    the v1.0.0 figures optimistic; the pipeline now uses
-    ``src.model_selection.select_model_and_threshold`` instead.
-    """
-    results: list[dict] = []
-    fitted_models: dict[str, object] = {}
-
-    for model_name, model in get_candidate_models().items():
-        model.fit(X_train, y_train)
-        fitted_models[model_name] = model
-
-        results.append(
-            evaluate_classifier(
-                model,
-                X_train,
-                X_test,
-                y_train,
-                y_test,
-                model_name,
-                threshold=threshold,
-            )
-        )
-
-    comparison = pd.DataFrame(results).sort_values(
-        ["F1 Score", "ROC-AUC"],
-        ascending=False,
-    )
-    return comparison, fitted_models
 
 
 def save_artifacts(
