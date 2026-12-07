@@ -180,55 +180,22 @@ def save_feature_reference(
     reference_path.write_text(json.dumps(reference, indent=2), encoding="utf-8")
 
 
-def split_cleaned_customers(
-    data: pd.DataFrame,
-    test_size: float = TEST_SIZE,
-    random_state: int = RANDOM_STATE,
-    target_col: str = TARGET_COL,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Split cleaned customers into a stratified training set and an untouched test set.
-
-    The split happens before any statistic is learned from the data, so nothing from
-    the test customers leaks into the features. With the same seed and row order it
-    selects the same customers as the original split, so old and new test numbers are
-    computed on the same 996 people.
-    """
-    train_rows, test_rows = train_test_split(
-        data,
-        test_size=test_size,
-        stratify=data[target_col],
-        random_state=random_state,
-    )
-    return train_rows, test_rows
-
-
 def run_feature_engineering(
     cleaned_data_path: str | Path = CLEANED_DATA_PATH,
     train_output_path: str | Path = TRAIN_DATA_PATH,
     test_output_path: str | Path = TEST_DATA_PATH,
-    reference_path: str | Path = FEATURE_REFERENCE_PATH,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """Split customers, engineer features, and save the train and test datasets."""
+    """Run feature engineering and save train-test datasets."""
     data = load_cleaned_data(cleaned_data_path)
-    train_rows, test_rows = split_cleaned_customers(data)
 
-    # Learned from training customers only, and saved so the API scores single
-    # customers with the same value. The original version used the median of all
-    # customers, test set included.
-    monthly_spend_median = float(train_rows["MonthlyAverageSpend"].median())
-    save_feature_reference(
-        {"monthly_spend_median": monthly_spend_median},
-        reference_path=reference_path,
-    )
+    # Same median the training features have always used (all cleaned customers),
+    # saved so the API scores single customers with the training value.
+    monthly_spend_median = float(data["MonthlyAverageSpend"].median())
+    save_feature_reference({"monthly_spend_median": monthly_spend_median})
 
-    train_data = prepare_modeling_dataset(
-        train_rows, monthly_spend_median=monthly_spend_median
-    )
-    test_data = prepare_modeling_dataset(
-        test_rows, monthly_spend_median=monthly_spend_median
-    )
-    X_train, y_train = split_features_target(train_data)
-    X_test, y_test = split_features_target(test_data)
+    modeling_data = prepare_modeling_dataset(data, monthly_spend_median=monthly_spend_median)
+    X, y = split_features_target(modeling_data)
+    X_train, X_test, y_train, y_test = create_train_test_split(X, y)
 
     save_train_test_data(
         X_train,
@@ -239,6 +206,7 @@ def run_feature_engineering(
         test_output_path,
     )
     return X_train, X_test, y_train, y_test
+
 
 if __name__ == "__main__":
     X_train, X_test, y_train, y_test = run_feature_engineering()
