@@ -1,0 +1,34 @@
+{
+  "selected_model": "Gradient boosting (n_estimators=200, learning_rate=0.1, max_depth=4)",
+  "selection_metric": "cross-validated PR-AUC (average precision)",
+  "cv_folds": 5,
+  "threshold": 0.56,
+  "threshold_rule": "maximises F1 on out-of-fold training predictions",
+  "train_customers": 3984,
+  "train_acceptors": 384,
+  "test_customers": 996,
+  "test_acceptors": 96,
+  "cv_at_selected_threshold": {
+    "precision_mean": 0.9716,
+    "precision_std": 0.012,
+    "recall_mean": 0.8777,
+    "recall_std": 0.0332,
+    "f1_mean": 0.9217,
+    "f1_std": 0.0157,
+    "roc_auc_mean": 0.9976,
+    "roc_auc_std": 0.0008,
+    "pr_auc_mean": 0.981,
+    "pr_auc_std": 0.0067
+  },
+  "test_set_scored_once": {
+    "precision": 0.9789,
+    "recall": 0.9688,
+    "f1": 0.9738,
+    "roc_auc": 0.9993,
+    "pr_auc": 0.9946,
+    "true_positives": 93,
+    "false_positives": 2,
+    "false_negatives": 3,
+    "true_negatives": 898
+  }
+}

@@ -108,16 +108,16 @@ curl -X POST http://localhost:5000/predict \
   -d @flask_app/sample_request.json
 ```
 
-Example response:
+Response for the sample customer with the model trained by `scripts/run_pipeline.py`:
 
 ```json
 {
   "success": true,
   "result": {
-    "prediction": 1,
-    "loan_acceptance_probability": 0.94,
-    "propensity_label": "High Propensity",
-    "classification_threshold": 0.49
+    "prediction": 0,
+    "loan_acceptance_probability": 0.0001,
+    "propensity_label": "Low Propensity",
+    "classification_threshold": 0.56
   }
 }
 ```

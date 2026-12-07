@@ -1,0 +1,39 @@
+{
+  "data": "training customers only (80% split); the test set is not used",
+  "model": "Gradient boosting (n_estimators=200, learning_rate=0.1, max_depth=4)",
+  "dropped_features": [
+    "FixedDepositAccount",
+    "RelationshipProductCount",
+    "ValueSegmentScore"
+  ],
+  "with_fixed_deposit": {
+    "threshold": 0.56,
+    "features": 17,
+    "precision_mean": 0.9716,
+    "precision_std": 0.012,
+    "recall_mean": 0.8777,
+    "recall_std": 0.0332,
+    "f1_mean": 0.9217,
+    "f1_std": 0.0157,
+    "roc_auc_mean": 0.9976,
+    "roc_auc_std": 0.0008,
+    "pr_auc_mean": 0.981,
+    "pr_auc_std": 0.0067
+  },
+  "without_fixed_deposit": {
+    "threshold": 0.67,
+    "features": 14,
+    "precision_mean": 0.9696,
+    "precision_std": 0.0262,
+    "recall_mean": 0.8673,
+    "recall_std": 0.0427,
+    "f1_mean": 0.9145,
+    "f1_std": 0.0183,
+    "roc_auc_mean": 0.9972,
+    "roc_auc_std": 0.0007,
+    "pr_auc_mean": 0.9784,
+    "pr_auc_std": 0.0056
+  },
+  "f1_change": -0.0072,
+  "pr_auc_change": -0.0026
+}
