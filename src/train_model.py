@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import joblib
 import pandas as pd
 from sklearn.dummy import DummyClassifier
-from sklearn.model_selection import StratifiedKFold, cross_validate
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import GaussianNB
@@ -20,16 +20,14 @@ from src.config import (
     FEATURE_NAMES_PATH,
     MODEL_PATH,
     RANDOM_STATE,
+    REPORTS_DIR,
     TARGET_COL,
     TEST_DATA_PATH,
     THRESHOLD_PATH,
     TRAIN_DATA_PATH,
 )
-from src.evaluate_model import (
-    evaluate_classifier,
-    find_best_threshold,
-    get_positive_class_scores,
-)
+from src.evaluate_model import evaluate_classifier
+from src.model_selection import score_test_set_once, select_model_and_threshold
 from src.utils import ensure_directory
 
 
@@ -109,7 +107,7 @@ def get_candidate_models(random_state: int = RANDOM_STATE) -> dict[str, object]:
 
 
 def build_final_model(random_state: int = RANDOM_STATE) -> GradientBoostingClassifier:
-    """Create the champion model selected for the portfolio project."""
+    """Create the v1.0.0 champion settings, kept for notebook 05."""
     return GradientBoostingClassifier(
         n_estimators=100,
         learning_rate=0.10,
@@ -125,7 +123,12 @@ def train_and_evaluate_candidates(
     y_test,
     threshold: float = DEFAULT_CLASSIFICATION_THRESHOLD,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
-    """Train candidate models and return a comparison table plus fitted models."""
+    """Train candidate models and score them on the test set (v1.0.0 method).
+
+    Kept so notebook 05 still runs. Comparing models on the test set is what made
+    the v1.0.0 figures optimistic; the pipeline now uses
+    ``src.model_selection.select_model_and_threshold`` instead.
+    """
     results: list[dict] = []
     fitted_models: dict[str, object] = {}
 
@@ -174,76 +177,88 @@ def save_artifacts(
     joblib.dump(float(threshold), threshold_path)
 
 
-def cross_validate_champion(
-    X_train,
-    y_train,
-    n_splits: int = 5,
-    random_state: int = RANDOM_STATE,
-) -> dict[str, float]:
-    """5-fold stratified cross-validation of the champion on the training data only.
+def write_reports(selection: dict, test_metrics: dict, reports_dir: str | Path = REPORTS_DIR) -> Path:
+    """Save every figure the README quotes, so each one traces to script output."""
+    reports_dir = ensure_directory(reports_dir)
 
-    Gives a performance estimate that does not reuse the holdout, which is also used
-    to choose the threshold. F1, precision and recall use the default 0.50 cut-off.
-    """
-    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-    scores = cross_validate(
-        build_final_model(random_state=random_state),
-        X_train,
-        y_train,
-        cv=cv,
-        scoring={"roc_auc": "roc_auc", "f1": "f1", "precision": "precision", "recall": "recall"},
+    comparison = selection["comparison"].round(4)
+    comparison.to_csv(reports_dir / "cv_model_comparison.csv", index=False)
+    selection["fold_metrics"].round(4).to_csv(
+        reports_dir / "cv_fold_metrics.csv", index=False
     )
-    summary: dict[str, float] = {}
-    for metric in ["roc_auc", "f1", "precision", "recall"]:
-        values = scores[f"test_{metric}"]
-        summary[f"cv_{metric}_mean"] = round(float(values.mean()), 4)
-        summary[f"cv_{metric}_std"] = round(float(values.std()), 4)
-        summary[f"cv_{metric}_min"] = round(float(values.min()), 4)
-    return summary
+    selection["threshold_table"].round(4).to_csv(
+        reports_dir / "oof_threshold_scan.csv", index=False
+    )
+
+    fold_table = selection["fold_metrics"]
+    cv_summary: dict[str, float] = {}
+    for metric in ["precision", "recall", "f1", "roc_auc", "pr_auc"]:
+        cv_summary[f"{metric}_mean"] = round(float(fold_table[metric].mean()), 4)
+        cv_summary[f"{metric}_std"] = round(float(fold_table[metric].std(ddof=0)), 4)
+    test_summary = {
+        key: round(value, 4) if isinstance(value, float) else value
+        for key, value in test_metrics.items()
+    }
+    results = {
+        "selected_model": selection["model_name"],
+        "selection_metric": "cross-validated PR-AUC (average precision)",
+        "cv_folds": len(fold_table),
+        "threshold": selection["threshold"],
+        "threshold_rule": "maximises F1 on out-of-fold training predictions",
+        "train_customers": int(selection["n_train"]),
+        "train_acceptors": int(selection["n_train_positive"]),
+        "test_customers": int(selection["n_test"]),
+        "test_acceptors": int(selection["n_test_positive"]),
+        "cv_at_selected_threshold": cv_summary,
+        "test_set_scored_once": test_summary,
+    }
+    (reports_dir / "results.json").write_text(
+        json.dumps(results, indent=2) + "\n", encoding="utf-8"
+    )
+    return reports_dir
 
 
 def train_final_model(
     train_path: str | Path = TRAIN_DATA_PATH,
     test_path: str | Path = TEST_DATA_PATH,
     save_model: bool = True,
+    reports_dir: str | Path | None = REPORTS_DIR,
+    candidates: dict[str, object] | None = None,
 ):
-    """Train, evaluate, and optionally save the champion model.
+    """Choose the model and threshold on training data, then score the test set once.
 
-    The decision threshold is selected on the holdout test set for portfolio
-    demonstration purposes. In a production banking environment, threshold
-    selection should be performed on a validation set before final test review.
+    Every choice (model family, settings, threshold) is made with stratified 5-fold
+    cross-validation on the training set. The test set is read only for the final
+    scoring call, after those choices are fixed.
     """
     X_train, X_test, y_train, y_test = load_train_test_data(train_path, test_path)
 
-    cv_summary = cross_validate_champion(X_train, y_train)
+    selection = select_model_and_threshold(X_train, y_train, candidates=candidates)
 
-    final_model = build_final_model()
-    final_model.fit(X_train, y_train)
-
-    y_test_score = get_positive_class_scores(final_model, X_test)
-    selected_threshold, threshold_table = find_best_threshold(
-        y_true=y_test,
-        y_score=y_test_score,
-        metric="f1",
+    # The one and only look at the test set.
+    test_metrics = score_test_set_once(
+        selection["model"], selection["threshold"], X_test, y_test
     )
 
-    metrics = evaluate_classifier(
-        final_model,
-        X_train,
-        X_test,
-        y_train,
-        y_test,
-        "Gradient Boosting - Champion",
-        threshold=selected_threshold,
+    selection.update(
+        n_train=len(y_train),
+        n_train_positive=int(y_train.sum()),
+        n_test=len(y_test),
+        n_test_positive=int(y_test.sum()),
     )
-
-    metrics.update(cv_summary)
+    if reports_dir is not None:
+        write_reports(selection, test_metrics, reports_dir)
 
     if save_model:
-        save_artifacts(final_model, X_train.columns.tolist(), selected_threshold)
+        save_artifacts(selection["model"], X_train.columns.tolist(), selection["threshold"])
 
-    return final_model, metrics, threshold_table
-
+    metrics = {
+        "Model": selection["model_name"],
+        "Threshold": selection["threshold"],
+        **{f"cv_oof_{key}": value for key, value in selection["oof_metrics"].items()},
+        **{f"test_{k}": v for k, v in test_metrics.items()},
+    }
+    return selection["model"], metrics, selection["threshold_table"]
 
 if __name__ == "__main__":
     model, final_metrics, _ = train_final_model()
