@@ -13,11 +13,13 @@ import json
 from pathlib import Path
 
 import joblib
+import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.model_selection import cross_validate
 from sklearn.tree import DecisionTreeClassifier, export_text
 
 from src.config import (
+    FEATURE_IMPORTANCE_PLOT_PATH,
     FEATURE_NAMES_PATH,
     MODEL_PATH,
     RANDOM_STATE,
@@ -45,6 +47,21 @@ def acceptance_by(train: pd.DataFrame, column: pd.Series | str) -> list[dict]:
     ]
 
 
+def plot_feature_importance(
+    importances: pd.Series, plot_path: str | Path = FEATURE_IMPORTANCE_PLOT_PATH
+) -> None:
+    """Redraw the README's feature importance chart from the trained model."""
+    top = importances.head(12).iloc[::-1]
+    fig, ax = plt.subplots(figsize=(10, 6))
+    bars = ax.barh(top.index, top.values)
+    ax.bar_label(bars, labels=[f"{value:.3f}" for value in top.values], padding=3)
+    ax.set_xlabel("Feature Importance")
+    ax.set_title("Gradient Boosting Feature Importance")
+    fig.tight_layout()
+    fig.savefig(plot_path, dpi=150)
+    plt.close(fig)
+
+
 def run_separability_report(
     train_path: str | Path = TRAIN_DATA_PATH,
     model_path: str | Path = MODEL_PATH,
@@ -61,6 +78,8 @@ def run_separability_report(
         .sort_values(ascending=False)
         .round(4)
     )
+
+    plot_feature_importance(importances)
 
     rule = DecisionTreeClassifier(max_depth=2, random_state=RANDOM_STATE)
     rule_cv = cross_validate(

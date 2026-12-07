@@ -20,6 +20,7 @@ PROCESSED_DATA_DIR = DATA_DIR / "processed"
 MODEL_DIR = PROJECT_ROOT / "flask_app" / "model"
 # Evaluation outputs committed to the repo: every figure in the README comes from here.
 REPORTS_DIR = PROJECT_ROOT / "reports"
+FEATURE_IMPORTANCE_PLOT_PATH = PROJECT_ROOT / "screenshots" / "feature_importance.png"
 
 RAW_DATA_1 = RAW_DATA_DIR / "Data1.csv"
 RAW_DATA_2 = RAW_DATA_DIR / "Data2.csv"
