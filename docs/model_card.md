@@ -105,6 +105,10 @@ The saved threshold is **0.56**, the best F1 in a 0.05–0.95 scan of out-of-fol
 
 The top four features account for 94% of importance; the six engineered features together account for less than 3% (source: `reports/separability.json`). Column names are anonymized, so the business meaning of `Level` and `HiddenScore` needs confirming with the data owner.
 
+### Leakage Sensitivity: `FixedDepositAccount`
+
+When `FixedDepositAccount` was recorded is unknown; a deposit opened together with the loan would leak the outcome. Re-running the champion's cross-validation without it and the two engineered features built from it (training customers only, `reports/sensitivity_fixed_deposit.json`) lowers F1 from 0.922 ± 0.016 to 0.915 ± 0.018 and PR-AUC from 0.981 to 0.978. The change is within fold-to-fold noise, so the column is kept, on the stated assumption that it is recorded before the offer.
+
 ### Governance Note on `HiddenScore`
 
 `HiddenScore` is an anonymized attribute (four values, 1–4) assumed to be available before campaign decisioning. In a real banking environment, this field would require lineage review to confirm that it does not leak the target outcome or encode restricted/proxy information.
@@ -134,7 +138,7 @@ The high scores reflect how easily this single dataset separates (a two-question
 
 Required production controls would include:
 
-- Leakage review
+- Leakage review (a sensitivity check for `FixedDepositAccount` is done; attribute timing still needs confirming)
 - Out-of-time validation
 - Fairness and bias testing
 - Privacy and consent review

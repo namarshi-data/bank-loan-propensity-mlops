@@ -90,6 +90,17 @@ The outcome follows two or three customer attributes almost mechanically ([`repo
 
 A real campaign would score lower. This is one historical snapshot from a single campaign with a clean yes/no outcome. Real responses also depend on things this data doesn't hold, such as offer terms, timing, channel, competing offers and whether the customer needs credit right now. Some attributes may also have been recorded after the offer, for example a fixed deposit opened alongside the loan, which would leak the outcome; the anonymized column names can't rule that out. Expect performance to drop on a later campaign or another bank's customers until the model is validated there.
 
+### Leakage check: FixedDepositAccount
+
+The data doesn't say when `FixedDepositAccount` was recorded. If customers opened a fixed deposit together with the loan, the column would leak the outcome. So the pipeline re-runs the champion's cross-validation without it, and without the two engineered features built from it (`RelationshipProductCount` and `ValueSegmentScore`), on training customers only ([`reports/sensitivity_fixed_deposit.json`](reports/sensitivity_fixed_deposit.json)):
+
+| 5-fold CV (mean ± sd) | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|
+| With FixedDepositAccount (champion, cut-off 0.56) | 97.2% ± 1.2 | 87.8% ± 3.3 | 0.922 ± 0.016 | 0.998 ± 0.001 | 0.981 ± 0.007 |
+| Without it (cut-off 0.67) | 97.0% ± 2.6 | 86.7% ± 4.3 | 0.915 ± 0.018 | 0.997 ± 0.001 | 0.978 ± 0.006 |
+
+Dropping it lowers F1 by 0.007, less than half the fold-to-fold spread, so the results don't rest on this column and it stays in the model. The assumption, that it is recorded before the offer, still needs confirming with the data owner. The test set wasn't used for this check, so it is still scored only once.
+
 ---
 
 ## Pipeline and deployment
@@ -108,7 +119,7 @@ flowchart LR
 
 | Component | What it does |
 |---|---|
-| `scripts/run_pipeline.py` | Runs cleaning, the train/test split, feature engineering, cross-validated model selection, the single test score, artifact export and the reports in `reports/`, in one command (about 3 minutes) |
+| `scripts/run_pipeline.py` | Runs cleaning, the train/test split, feature engineering, cross-validated model selection, the single test score, artifact export, the separability report and the FixedDepositAccount leakage check, writing everything to `reports/`, in one command (about 3 minutes) |
 | Flask API | `GET /` health check; `POST /predict` returns a propensity score and a flag for one customer |
 | Docker | Serves the API with Gunicorn on port 5000 |
 | GitHub Actions | On every push, compiles the code, runs the unit tests and builds the Docker image |
@@ -162,7 +173,7 @@ Run the tests with `pytest`. Kubernetes and Terraform steps are in the [deployme
 ```text
 ├── src/                  cleaning, feature engineering, training, evaluation, prediction
 ├── scripts/              run_pipeline.py
-├── notebooks/            01–06: data understanding to model selection (05–06 show the v1.0.0 holdout method)
+├── notebooks/            01–06: data understanding to cross-validated model selection and governance
 ├── flask_app/            API, sample request; trained artifacts are written to model/
 ├── docker/               Dockerfile
 ├── kubernetes/           deployment and service manifests
@@ -184,7 +195,7 @@ Run the tests with `pytest`. Kubernetes and Terraform steps are in the [deployme
 
 ## Next steps
 
-1. Confirm with the data owner when each attribute was recorded, to rule out outcome leakage, above all for `FixedDepositAccount`.
+1. Confirm with the data owner when each attribute was recorded. The sensitivity check shows the model doesn't depend on `FixedDepositAccount`, but every attribute should be confirmed as known before the offer.
 2. Validate on a later campaign (out-of-time) before quoting any figure as expected performance.
 3. Set the cut-off from campaign capacity and cost per contact, not F1 alone: for example, rank customers by score and contact as many as the team can handle.
 4. Compare the champion with the depth-4 tree on explainability, since the tree gives up little accuracy and can be read as rules.
