@@ -107,9 +107,3 @@ config
 *.tar
 *.kubeconfig
 docker-compose.override.yml
-# =========================
-# Committed evaluation outputs (README figures come from these)
-# =========================
-!reports/
-!reports/*.csv
-!reports/*.json
