@@ -31,3 +31,7 @@
    - cv_recall_mean: 0.8803
    - cv_recall_std: 0.032
    - cv_recall_min: 0.8442
+
+# Threshold saved by the v1.0.0 pipeline above, read back with:
+#   python -c "import joblib; print(joblib.load('flask_app/model/classification_threshold.joblib'))"
+Saved classification threshold: 0.48
