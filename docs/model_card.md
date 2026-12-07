@@ -10,8 +10,8 @@ This model predicts the probability that a retail banking customer will accept a
 | Business use case | Personal loan campaign prioritization |
 | Model type | Binary classification |
 | Target variable | `LoanOnCard` |
-| Champion model | Gradient Boosting classifier |
-| Classification threshold | 0.49 (same confusion matrix as 0.50) |
+| Champion model | Gradient Boosting classifier (200 trees, learning rate 0.1, depth 4), chosen by 5-fold cross-validation |
+| Classification threshold | 0.56, chosen on out-of-fold training predictions |
 | Primary users | Banking analytics, marketing analytics, campaign strategy, data science teams |
 | Intended output | Loan acceptance probability and high/low propensity label |
 
@@ -53,7 +53,8 @@ It is not intended for:
 |---|---:|
 | Initial records | 5,000 |
 | Final cleaned records | 4,980 |
-| Holdout actual loan customers | 96 |
+| Training customers (acceptors) | 3,984 (384) |
+| Test customers (acceptors), scored once | 996 (96) |
 | Problem type | Binary classification |
 | Business use case | Personal loan propensity prediction |
 
@@ -63,20 +64,23 @@ Raw data, processed datasets, and model artifacts are intentionally excluded fro
 
 ## Model Performance Summary
 
-| Metric | Holdout Result |
-|---|---:|
-| ROC-AUC | 99.91% |
-| Precision | 94.95% |
-| Recall | 97.92% |
-| F1 Score | 96.41% |
-| True Positives | 94 |
-| False Positives | 5 |
-| False Negatives | 2 |
-| Actual Positives | 96 |
+| Metric | Test set, scored once | 5-fold CV on training customers (mean ± sd) | v1.0.0 holdout (model and threshold chosen on it) |
+|---|---:|---:|---:|
+| Precision | 97.89% | 97.16% ± 1.20 | 94.95% |
+| Recall | 96.88% | 87.77% ± 3.32 | 97.92% |
+| F1 Score | 0.974 | 0.922 ± 0.016 | 0.964 |
+| ROC-AUC | 0.9993 | 0.9976 ± 0.0008 | 0.9991 |
+| PR-AUC | 0.9946 | 0.9810 ± 0.0067 | not reported |
+| True Positives | 93 | | 94 |
+| False Positives | 2 | | 5 |
+| False Negatives | 3 | | 2 |
+| Actual Positives | 96 | | 96 |
+
+Source: `reports/results.json` (new) and `reports/baseline_v1.0.0_pipeline_output.txt` (v1.0.0). Treat the cross-validation F1 of about 0.92 as expected performance: the single test score is above all five folds (0.894 to 0.940), so these 96 test acceptors are an easier-than-average sample.
 
 ### Business Interpretation
 
-The model identified **94 of 96 actual loan customers** in the holdout set. It missed **2 actual loan customers** and incorrectly targeted **5 non-loan customers**.
+On the untouched test set the model identified **93 of 96 actual loan customers**. It missed **3 actual loan customers** and incorrectly targeted **2 non-loan customers**.
 
 For a loan marketing campaign, this trade-off supports targeted outreach while limiting unnecessary customer contact.
 
@@ -84,7 +88,7 @@ For a loan marketing campaign, this trade-off supports targeted outreach while l
 
 ## Threshold Strategy
 
-The saved threshold is **0.49**, the best F1 in a 0.05–0.95 scan. It gives the same confusion matrix as the default 0.50, so threshold tuning did not change the result. The threshold was chosen on the holdout, which also produced the reported metrics.
+The saved threshold is **0.56**, the best F1 in a 0.05–0.95 scan of out-of-fold predictions on the training customers (`reports/oof_threshold_scan.csv`). The test set played no part in choosing it. In a real campaign the threshold should be set from outreach capacity and cost per contact.
 
 ---
 
@@ -92,14 +96,14 @@ The saved threshold is **0.49**, the best F1 in a 0.05–0.95 scan. It gives the
 
 | Rank | Feature | Importance |
 |---:|---|---:|
-| 1 | Level | 0.372 |
-| 2 | HighestSpend | 0.361 |
-| 3 | HiddenScore | 0.146 |
-| 4 | MonthlyAverageSpend | 0.070 |
-| 5 | ValueSegmentScore | 0.021 |
-| 6 | FixedDepositAccount | 0.017 |
+| 1 | Level | 0.364 |
+| 2 | HighestSpend | 0.354 |
+| 3 | HiddenScore | 0.139 |
+| 4 | MonthlyAverageSpend | 0.083 |
+| 5 | FixedDepositAccount | 0.019 |
+| 6 | SpendPerCustomerYear | 0.010 |
 
-The top four features account for 95% of importance; the six engineered features together account for less than 3% (source: `screenshots/feature_importance.png`). Column names are anonymized, so the business meaning of `Level` and `HiddenScore` needs confirming with the data owner.
+The top four features account for 94% of importance; the six engineered features together account for less than 3% (source: `reports/separability.json`). Column names are anonymized, so the business meaning of `Level` and `HiddenScore` needs confirming with the data owner.
 
 ### Governance Note on `HiddenScore`
 
@@ -126,7 +130,7 @@ Key validation considerations:
 
 ## Model Risk Notes
 
-The high ROC-AUC reflects this dataset and a holdout that was also used to choose the model and threshold. Before real banking use, the model would require additional controls and independent review.
+The high scores reflect how easily this single dataset separates (a two-question rule on HighestSpend and Level already reaches ROC-AUC 0.956 in cross-validation; see `reports/separability.json`), not expected performance on a real campaign. Before real banking use, the model would require additional controls and independent review.
 
 Required production controls would include:
 
